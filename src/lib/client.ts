@@ -32,6 +32,18 @@ type ClientOptions = {
   fetch?: typeof fetch;
 };
 
+const CARD_KEY_NAME = /^IFY_ZEROG_KEY_[0-9A-F]{12}$/;
+
+/**
+ * An "It's for you" 0G card session passes its key in a variable whose name
+ * changes on every run. Use it only when there is exactly one, and never print
+ * its name or value.
+ */
+function cardSessionKey(): string | undefined {
+  const names = Object.keys(process.env).filter((name) => CARD_KEY_NAME.test(name));
+  return names.length === 1 ? process.env[names[0]!]?.trim() || undefined : undefined;
+}
+
 /**
  * The one place the client is made. Every request it sends carries the
  * X-0G-Source-Id header from agent.config.json. Do not remove it: that header
@@ -39,7 +51,8 @@ type ClientOptions = {
  */
 export function createClient(config: AgentConfig, opts: ClientOptions = {}): OpenAI {
   if (existsSync(".env")) process.loadEnvFile(".env");
-  const apiKey = opts.apiKey ?? process.env.ZG_API_KEY;
+  // "||" so the blank ZG_API_KEY= line copied from .env.example does not hide the card key.
+  const apiKey = opts.apiKey ?? (process.env.ZG_API_KEY || cardSessionKey());
   if (!apiKey) {
     console.error("ZG_API_KEY is missing. Copy .env.example to .env and paste your key from pc.0g.ai.");
     process.exit(1);
